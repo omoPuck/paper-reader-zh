@@ -1,4 +1,4 @@
-# paper-reader-zh
+# paper-reader-zh · 论文中文阅读版
 
 一个面向 Codex 的论文中文阅读 Skill：将英文论文 PDF（包括扫描版）识别、完整翻译，并重排成可检索、便于长期阅读的简体中文学术 PDF。
 
@@ -11,6 +11,23 @@ A Codex skill for full Chinese paper translation and searchable, single-column P
 - 保留原文题名、作者、章节、图表、公式、附录与参考文献；正文不加入解读或摘要。
 - Typst 黑白单栏 A4 排版、分级书签、三线表，保留原图的信息性颜色。
 - 译文覆盖检查、数值与图表核对、逐页渲染校样、可搜索性检查和带哈希的独立归档。
+
+## 真实示例：原论文与中文重排
+
+示例选自 Guo 等人在 ICML 2017 发表的 *On Calibration of Modern Neural Networks*（《现代神经网络的校准》）。下面是同一篇论文各自的首页截图：原文为双栏，中文阅读版采用黑白单栏、分级标题、首字下沉和可检索文本。由于重排后分页不同，原文首页的图 1 出现在中文第 2 页，原图颜色和中文图注均予以保留。
+
+| 原文第 1 页 | 中文重排第 1 页 |
+| :---: | :---: |
+| <img src="examples/original.jpg" alt="英文双栏论文首页" width="440"> | <img src="examples/translated.jpg" alt="中文学术单栏重排首页" width="440"> |
+
+<details>
+<summary>查看中文重排第 2 页（图表与中文图注）</summary>
+
+<img src="examples/translated-page-2.jpg" alt="中文重排第二页，保留原图与中文图注" width="440">
+
+</details>
+
+[下载中文示例 PDF（2 页，可检索）](examples/translated-sample.pdf) · [示例出处及 CC BY 4.0 许可说明](examples/README.md) · [查看原始论文](https://proceedings.mlr.press/v70/guo17a.html)
 
 ## 安装
 
@@ -63,6 +80,6 @@ python $tool publish $book --review "填写实际复核结论"
 
 ## 关于隐私、原著与许可
 
-本仓库仅发布 Skill 源代码、模板和文档，不包含任何私人论文原件、译本、工作目录或 API 密钥。PDF 文件由本地工具处理；当前 Codex 会话负责翻译，请按照所使用服务的数据处理设置及原著权利条件使用。仅处理有权翻译的作品，发布译本时须遵守原著许可及署名要求。
+本仓库仅发布 Skill 源代码、模板、文档及以上明确授权的开放论文示例，不包含私人论文原件、私人译本、工作目录或 API 密钥。示例素材遵循原著的 CC BY 4.0 许可，项目代码则遵循 AGPL-3.0。PDF 文件由本地工具处理；当前 Codex 会话负责翻译，请按照所使用服务的数据处理设置及原著权利条件使用。仅处理有权翻译的作品，发布译本时须遵守原著许可及署名要求。
 
 本项目采用 [GNU AGPL-3.0](LICENSE)。依赖项保留各自的许可证；尤其是 [PyMuPDF](https://pymupdf.readthedocs.io/en/latest/about.html) 提供 AGPL 或商业许可，集成和再分发必须遵守相应条款。第三方字体不随仓库分发。
