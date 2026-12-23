@@ -69,19 +69,70 @@ def ids(spec, pages):
     return out
 
 
+INLINE = {"p", "abstract", "keywords", "meta", "note", "ref", "fig", "table"}
+STYLES = {"bold", "italic", "lead"}
+
+
+def check_runs(kind, runs):
+    """A flat list of literal text fragments. No markup, nesting or user styles."""
+    if kind not in INLINE or not runs:
+        raise ValueError("此类型不支持行内样式，或片段列表为空")
+    for i, run in enumerate(runs):
+        if (not isinstance(run, dict) or not isinstance(run.get("text"), str)
+                or not run["text"] or set(run) - {"text"} - STYLES
+                or any(type(run[k]) is not bool for k in STYLES if k in run)):
+            raise ValueError("样式片段须有非空 text，其他字段仅限布尔 bold、italic、lead")
+        if run.get("lead") and (i or kind != "p" or not run["text"].strip()
+                                or not (run.get("bold") or run.get("italic"))):
+            raise ValueError("段内小标题 lead 只用于段首有强调样式的正文片段")
+    if runs[0].get("lead"):
+        body = [r for r in runs[1:] if r["text"].strip()]
+        if not body:
+            raise ValueError("段内小标题后缺少正文")
+        if runs[0].get("bold") and all(r.get("bold") for r in body):
+            raise ValueError("段内小标题之后不能整段加粗")
+    return "".join(r["text"] for r in runs)
+
+
+def style_warnings(keys, lines, item):
+    if item["kind"] not in INLINE or not keys:
+        return []
+    source = [s for key in keys for s in lines[key].get("spans", []) if any(c.isalnum() for c in s["text"])]
+    target = [s for s in item.get("runs", []) if s["text"].strip()]
+    issues = []
+    for attr, label in (("bold", "粗体"), ("italic", "斜体")):
+        marked = [s.get(attr, False) for s in source]
+        rendered = [s.get(attr, False) for s in target]
+        if not any(marked):
+            continue
+        if not any(rendered):
+            issues.append(f"原文有{label}，译文未标注，请目读核对")
+        elif not all(marked) and all(rendered):
+            issues.append(f"原文仅局部{label}，译文整段{label}，请核对范围")
+        elif item["kind"] == "p" and marked[0] and not all(marked) and not rendered[0]:
+            issues.append(f"段首{label}可能丢失，请核对段内小标题")
+    return issues
+
+
 def check_row(row, pages, lines):
     if not isinstance(row, list) or not 3 <= len(row) <= 5:
         raise ValueError("每行应为 [来源,类型,内容,可选参数…]")
     src, kind, text, *extra = row
     keys = ids(src, pages)
+    runs = text if isinstance(text, list) else None
+    if runs is not None:
+        text = check_runs(kind, runs)
     if kind not in KINDS or not isinstance(text, str):
         raise ValueError(f"类型或文本有误 {kind}")
     if not keys and kind not in ("fig", "eq", "table", "note", "p", "h1", "h2", "h3"):
         raise ValueError("该类型需要来源行号")
     raw = " ".join(lines[key]["text"] for key in keys)
     item = dict(src=src, kind=kind, text=text.strip())
-    warnings = []
-    if text == "=" and kind in ("ref", "meta"):
+    if runs is not None:
+        # Preserve intentional whitespace between translated fragments.
+        item.update(text=text, runs=runs)
+    warnings = style_warnings(keys, lines, item)
+    if runs is None and text == "=" and kind in ("ref", "meta"):
         text = item["text"] = raw
     if not text.strip() and kind != "eq":
         raise ValueError("缺少内容或略过原因")
@@ -158,6 +209,9 @@ def ledger(book):
     pages = [load(work / "pages" / f"{n+1:04}.json") for n in range(source["pages"])]
     lines = {r["id"]: r for p in pages for r in p["lines"]}
     seen, blocks, errors, warnings = {}, [], [], []
+    for p in pages:
+        if p["method"] == "ocr" or any("spans" not in r for r in p["lines"]):
+            warnings.append(f"第 {p['page']} 页为 OCR 或缺少字形数据，请目读核对段内标题、粗体和斜体")
     for file in sorted((work / "zh").glob("*.jsonl")):
         for num, line in enumerate(file.read_text(encoding="utf-8-sig").splitlines(), 1):
             if not line.strip():

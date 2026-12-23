@@ -9,6 +9,8 @@ from functools import lru_cache
 
 import pymupdf as pdf
 
+OCR_STYLE_NOTE = "OCR 无可靠字形信息，目读核对段内标题、粗体和斜体"
+
 
 def digest(path):
     h = hashlib.sha256()
@@ -42,6 +44,30 @@ def selection(spec, count):
     return sorted(out)
 
 
+def styled_spans(spans):
+    """Keep PDF hints, including the font behind a space. Match the old stripped line."""
+    runs = []
+    for span in spans:
+        text, font, flags = span["text"], span["font"], span["flags"]
+        if not text:
+            continue
+        # Some PDFs only expose the style in the PostScript name. Never infer it
+        # from the wording, punctuation, size or a generic "Medium" name.
+        bold = bool(flags & pdf.TEXT_FONT_BOLD or re.search(r"bold|black|heavy", font, re.I))
+        italic = bool(flags & pdf.TEXT_FONT_ITALIC or re.search(r"italic|oblique|boldital", font, re.I))
+        if not runs:
+            text = text.lstrip()
+            if not text:
+                continue
+        runs.append(dict(text=text, font=font, flags=flags, bold=bold, italic=italic))
+    while runs:
+        runs[-1]["text"] = runs[-1]["text"].rstrip()
+        if runs[-1]["text"]:
+            break
+        runs.pop()
+    return runs
+
+
 def native(page):
     scale = 1000 / page.rect.width
     lines = []
@@ -53,7 +79,8 @@ def native(page):
                 continue
             rect = pdf.Rect(line["bbox"]) * page.rotation_matrix
             if rect.intersects(page.rect):
-                lines.append({"box": [round(n * scale) for n in rect], "text": text})
+                lines.append({"box": [round(n * scale) for n in rect], "text": text,
+                              "spans": styled_spans(line["spans"])})
     return lines
 
 
@@ -132,6 +159,8 @@ def inspect_page(page, n, base, forced):
             rows, method = other, "ocr"
         else:
             notes.append("OCR 未增加有效文字，保留文字层")
+    if method == "ocr":
+        notes.append(OCR_STYLE_NOTE)
     if method == "native" and (garbled or cover > 0.45 or bad):
         notes.append("核对文字层、图片内文字和特殊字符")
     if not rows:
@@ -190,5 +219,22 @@ def read(args):
         info = load(path)
         print(f"\n{path.with_suffix('.png')}  {info['width']}×{info['height']} {info['method']}",
               *info["notes"])
+        if info["method"] == "ocr":
+            if OCR_STYLE_NOTE not in info["notes"]:
+                print(OCR_STYLE_NOTE)
+        elif any("spans" not in r for r in info["lines"]):
+            print("旧缓存无字形数据，请对照原页目验")
         for line in info["lines"]:
             print(line["id"], ",".join(map(str, line["box"])), line["text"])
+            spans = line.get("spans", [])
+            if any((s["bold"] or s["italic"]) and any(c.isalnum() for c in s["text"])
+                   for s in spans):
+                hints = []
+                for s in spans:
+                    mode = "+".join(k for k in ("bold", "italic") if s[k])
+                    if hints and hints[-1][0] == mode:
+                        hints[-1][1] += s["text"]
+                    else:
+                        hints.append([mode, s["text"]])
+                print("  字形提示", json.dumps([v for v in hints if v[0] and v[1].strip()],
+                                              ensure_ascii=False))
