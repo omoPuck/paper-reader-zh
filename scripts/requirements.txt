@@ -1,0 +1,4 @@
+PyMuPDF>=1.25,<1.28
+Pillow>=10,<14
+typst>=0.14,<0.16
+rapidocr-onnxruntime>=1.4,<1.5

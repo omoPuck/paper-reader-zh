@@ -1,0 +1,4 @@
+interface:
+  display_name: "论文中文阅读版"
+  short_description: "完整翻译论文，保留图表和公式，重排为带分级标题的单栏学术 PDF 并归档"
+  default_prompt: "用 $paper-reader-zh 全文翻译这篇论文，保留图表和公式，按黑白单栏、分级标题、首字下沉的学术版式生成中文 PDF 并归档。"

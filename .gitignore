@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+# Local source/output/cache
+论文库/
+work/
+proof/
+*.pdf
+*.zip
+.env
+.env.*
+.DS_Store
+Thumbs.db
